@@ -62,40 +62,6 @@ mkdir -p data && cp config.example.json data/config.json
 
 ---
 
-## 🔐 密钥与仓库安全
-
-**所有敏感信息只写入 `data/config.json`**（AI API Key、飞书 Webhook、B站/YouTube Cookie），该目录已被 `.gitignore` 和 `.dockerignore` 双重排除：
-
-- 不会进入 Git 仓库，也不会被打进 Docker 镜像；
-- WebUI 读取配置时只返回掩码（如 `ah-******d7e`），页面回填掩码保存时表示「保持原值」；
-- 首次运行若没有 `data/config.json`，服务会用空配置启动，按界面提示填写即可。
-
-> ⚠️ 上传到 GitHub 请用 `git` 提交，不要用网页拖拽或打包 zip 直传——那两种方式会绕过 `.gitignore`，把 `data/` 里的密钥一起传上去。
-
----
-
-## 🧪 自测
-
-纯逻辑回归测试（不联网、不写业务数据），用于验证 cron 校验、密钥掩码/清空语义、候选视频筛选与 SSRF 白名单：
-
-```bash
-docker exec video-summary-bot node /app/tests/selftest.js
-```
-
-失败会以非 0 退出码结束。巡检节奏参数可通过环境变量调整：
-
-| 环境变量 | 默认值 | 含义 |
-|---|---|---|
-| `MAX_ITEMS_PER_SOURCE_PER_RUN` | 2 | 每个 UP/频道每轮最多处理条数 |
-| `MAX_CONTENT_ATTEMPTS` | 3 | 同一视频在窗口内的失败上限，达到后放弃 |
-| `ATTEMPT_WINDOW_HOURS` | 24 | 失败计数与放弃记录的有效窗口，超窗自动恢复重试 |
-
-「放弃」只针对视频个体问题（真没字幕、没简介、内容无法处理）。整站封锁、风控、网络中断、AI 网关不可用这类**平台级故障**由 `utils.classifyPlatformFailure` 识别，不计入放弃额度，本轮让位、下轮继续重试——所以 YouTube 被要求登录验证、B站返回 412 时，视频不会被永久丢弃。
-
-定时巡检**不再用「仅图文简介」兜底出报告**：字幕和音频都没拿到时记为一次 `description-only` 失败（日志里能看到），下一轮重新抓取，等字幕真正可用后再生成完整总结。手动「快速总结」仍保留简介兜底，因为那是你当场要的一次性结果。
-
----
-
 ## ⚡ 链接直接总结
 
 侧边栏「快速总结」页签里粘贴链接点「开始总结」即可，也支持直接输入 BV 号：
