@@ -1,0 +1,19 @@
+services:
+  video-summary-bot:
+    build:
+      context: .
+      pull: true
+    image: video-summary-bot:latest
+    pull_policy: always
+    container_name: video-summary-bot
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:3001:3000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - PORT=3000
+      # 同一视频在窗口内的失败上限（平台级故障不计入）
+      - MAX_CONTENT_ATTEMPTS=5
+      # 失败计数与放弃记录的有效窗口，超窗自动恢复重试
+      - ATTEMPT_WINDOW_HOURS=24

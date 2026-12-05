@@ -1,0 +1,17 @@
+# 运行时数据：AI Key、飞书 webhook、B站 Cookie、历史与状态都在这里，绝不入库
+data/
+
+# 依赖与构建产物
+node_modules/
+npm-debug.log*
+*.log
+
+# 备份与临时文件
+*.bak
+*.zip
+*.tmp
+
+# 本地环境
+.env
+.env.*
+.DS_Store

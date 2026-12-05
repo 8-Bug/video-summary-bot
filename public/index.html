@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1020">
+  <title>视频总结助手 · Video Summary Bot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --brand-1: #4f46e5;
+      --brand-2: #7c3aed;
+      --ink: #0f172a;
+    }
+
+    * { -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    html { scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+
+    body {
+      font-family: "Inter", "SF Pro Text", system-ui, -apple-system, "Segoe UI",
+        "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: #1e293b;
+      background:
+        radial-gradient(1100px 520px at 100% -8%, rgba(99, 102, 241, .10), transparent 62%),
+        radial-gradient(900px 480px at -10% 108%, rgba(14, 165, 233, .08), transparent 62%),
+        #f4f6fb;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    ::selection { background: #c7d2fe; color: #1e1b4b; }
+
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+      border: 3px solid transparent;
+      background-clip: content-box;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; border: 3px solid transparent; background-clip: content-box; }
+
+    :where(a, button, input, select, textarea):focus-visible {
+      outline: 2px solid #818cf8;
+      outline-offset: 2px;
+    }
+
+    /* ---------- 侧边栏 ---------- */
+    .sidebar {
+      background:
+        radial-gradient(620px 300px at 100% 0%, rgba(99, 102, 241, .20), transparent 65%),
+        linear-gradient(180deg, #0b1020 0%, #0d1428 60%, #0b1122 100%);
+    }
+
+    .nav-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      flex: 1 1 0%;
+      justify-content: center;
+      padding: .55rem .7rem;
+      border-radius: .85rem;
+      font-size: .8rem;
+      font-weight: 500;
+      color: #cbd5e1;
+      white-space: nowrap;
+      transition: background .25s ease, color .25s ease, transform .15s ease, box-shadow .25s ease;
+    }
+    .nav-item:hover { background: rgba(148, 163, 184, .10); color: #fff; }
+    .nav-item:active { transform: scale(.98); }
+
+    .nav-icon {
+      display: grid;
+      place-items: center;
+      width: 1.85rem;
+      height: 1.85rem;
+      border-radius: .6rem;
+      background: rgba(255, 255, 255, .06);
+      font-size: .95rem;
+      flex-shrink: 0;
+      transition: background .25s ease;
+    }
+
+    .nav-item.active {
+      color: #fff;
+      background: linear-gradient(135deg, rgba(99, 102, 241, .95), rgba(124, 58, 237, .88));
+      box-shadow: 0 12px 26px -14px rgba(79, 70, 229, .95), inset 0 1px 0 rgba(255, 255, 255, .18);
+    }
+    .nav-item.active .nav-icon { background: rgba(255, 255, 255, .16); }
+
+    .nav-item-logs { justify-content: space-between; }
+
+    @media (min-width: 768px) {
+      .nav-item {
+        flex: 0 0 auto;
+        justify-content: flex-start;
+        padding: .68rem .85rem;
+        font-size: .875rem;
+        gap: .75rem;
+      }
+      .nav-icon { width: 2rem; height: 2rem; }
+    }
+
+    /* ---------- 视图切换动画 ---------- */
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: viewIn .38s cubic-bezier(.22, .61, .36, 1); }
+
+    .nav-item.nav-item-logs { justify-content: space-between; }
+
+    @keyframes viewIn {
+      from { opacity: 0; transform: translateY(10px) scale(.995); }
+      to { opacity: 1; transform: none; }
+    }
+
+    /* ---------- 卡片 ---------- */
+    .card {
+      position: relative;
+      background: #fff;
+      border: 1px solid rgba(226, 232, 240, .9);
+      border-radius: 1.25rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, .03), 0 18px 40px -30px rgba(15, 23, 42, .35);
+    }
+
+    .section-head { display: flex; align-items: center; gap: .85rem; }
+    .section-icon {
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      flex-shrink: 0;
+      border-radius: .85rem;
+      font-size: 1.05rem;
+      color: #fff;
+      box-shadow: 0 10px 20px -12px rgba(79, 70, 229, .9), inset 0 1px 0 rgba(255, 255, 255, .25);
+    }
+    .section-title { font-size: .95rem; font-weight: 650; color: var(--ink); letter-spacing: -.01em; }
+    .section-sub { margin-top: .15rem; font-size: .72rem; color: #94a3b8; }
+
+    /* ---------- 按钮 ---------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .45rem;
+      padding: .6rem 1rem;
+      border-radius: .85rem;
+      font-size: .8125rem;
+      font-weight: 600;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: transform .15s ease, box-shadow .25s ease, filter .2s ease, background .2s ease, color .2s ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .6; cursor: wait; }
+
+    .btn-primary {
+      color: #fff;
+      background: linear-gradient(135deg, var(--brand-1), var(--brand-2));
+      box-shadow: 0 10px 22px -12px rgba(79, 70, 229, .9);
+    }
+    .btn-primary:hover { filter: brightness(1.07); box-shadow: 0 14px 28px -12px rgba(79, 70, 229, .95); }
+
+    .btn-run {
+      color: #fff;
+      background: linear-gradient(135deg, #059669, #0d9488);
+      box-shadow: 0 10px 22px -12px rgba(5, 150, 105, .85);
+    }
+    .btn-run:hover { filter: brightness(1.07); box-shadow: 0 14px 28px -12px rgba(5, 150, 105, .9); }
+
+    .btn-sm { padding: .48rem .75rem; font-size: .75rem; border-radius: .7rem; }
+
+    .btn-ghost {
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .btn-ghost:hover { background: #f1f5f9; border-color: #cbd5e1; color: #334155; }
+    .btn-danger {
+      color: #e11d48;
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+    }
+    .btn-danger:hover { background: #ffe4e6; }
+
+    .link-btn {
+      font-size: .72rem;
+      font-weight: 600;
+      color: #6366f1;
+      padding: .25rem .4rem;
+      border-radius: .5rem;
+      transition: background .2s ease, color .2s ease;
+    }
+    .link-btn:hover { background: #eef2ff; color: #4338ca; }
+
+    /* ---------- 开关 ---------- */
+    .switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 2.75rem;
+      height: 1.5rem;
+      flex-shrink: 0;
+      border-radius: 999px;
+      background: #e2e8f0;
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, .08);
+      transition: background .25s ease, box-shadow .25s ease;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 1.25rem;
+      height: 1.25rem;
+      border-radius: 999px;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, .25);
+      transition: transform .28s cubic-bezier(.34, 1.56, .64, 1);
+    }
+    input:checked + .switch {
+      background: linear-gradient(135deg, var(--brand-1), var(--brand-2));
+      box-shadow: 0 6px 14px -8px rgba(79, 70, 229, .9);
+    }
+    input:checked + .switch::after { transform: translateX(1.25rem); }
+    input:focus-visible + .switch { box-shadow: 0 0 0 4px rgba(99, 102, 241, .25); }
+    input:disabled + .switch { opacity: .5; cursor: not-allowed; }
+
+    /* ---------- 表单 ---------- */
+    .field {
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: .8rem;
+      background: #fff;
+      padding: .62rem .85rem;
+      font-size: .875rem;
+      color: #0f172a;
+      transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+    }
+    .field::placeholder { color: #94a3b8; }
+    .field:hover { border-color: #cbd5e1; }
+    .field:focus {
+      outline: none;
+      border-color: #818cf8;
+      box-shadow: 0 0 0 4px rgba(99, 102, 241, .13);
+    }
+    .field-inline { width: auto; }
+
+    .label {
+      display: block;
+      margin-bottom: .4rem;
+      font-size: .72rem;
+      font-weight: 600;
+      letter-spacing: .02em;
+      color: #64748b;
+    }
+
+    /* ---------- 订阅列表 ---------- */
+    .list-row {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      padding: .4rem;
+      border: 1px solid #eef2f7;
+      border-radius: .85rem;
+      background: #f8fafc;
+      transition: background .2s ease, border-color .2s ease;
+    }
+    .list-row:hover { background: #fff; border-color: #e0e7ff; }
+
+    .list-input {
+      flex: 1 1 0%;
+      min-width: 0;
+      border: 1px solid #e2e8f0;
+      border-radius: .55rem;
+      background: #fff;
+      padding: .45rem .6rem;
+      font-size: .75rem;
+      color: #334155;
+      transition: border-color .2s ease, box-shadow .2s ease;
+    }
+    .list-input:focus {
+      outline: none;
+      border-color: #818cf8;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, .12);
+    }
+    .list-input-name { flex: 0 0 34%; }
+
+    .icon-btn {
+      display: grid;
+      place-items: center;
+      width: 1.9rem;
+      height: 1.9rem;
+      flex-shrink: 0;
+      border-radius: .6rem;
+      font-size: .8rem;
+      border: 1px solid transparent;
+      transition: background .2s ease, color .2s ease, border-color .2s ease;
+    }
+    .icon-btn.resolve { color: #4f46e5; background: #eef2ff; border-color: #e0e7ff; }
+    .icon-btn.resolve:hover { background: #e0e7ff; }
+    .icon-btn.remove { color: #f43f5e; background: transparent; }
+    .icon-btn.remove:hover { background: #fff1f2; }
+
+    /* ---------- 推送卡片 ---------- */
+    .feed-card {
+      transition: transform .25s cubic-bezier(.22, .61, .36, 1), box-shadow .25s ease, border-color .25s ease;
+    }
+    .feed-card:hover {
+      transform: translateY(-2px);
+      border-color: #c7d2fe;
+      box-shadow: 0 22px 48px -34px rgba(30, 27, 75, .55);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      padding: .2rem .55rem;
+      border-radius: 999px;
+      font-size: .64rem;
+      font-weight: 700;
+      letter-spacing: .02em;
+      white-space: nowrap;
+    }
+    .badge-bili { background: #fdf2f8; color: #be185d; border: 1px solid #fbcfe8; }
+    .badge-yt { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    .feed-title { color: #0f172a; transition: color .2s ease; }
+    .feed-title:hover { color: var(--brand-1); }
+    .feed-title .arrow {
+      display: inline-block;
+      opacity: .35;
+      font-size: .9em;
+      transition: transform .2s ease, opacity .2s ease;
+    }
+    .feed-title:hover .arrow { opacity: 1; transform: translate(2px, -2px); }
+
+    .summary-box {
+      margin-top: .9rem;
+      padding: .95rem 1rem;
+      border: 1px solid #f1f5f9;
+      border-radius: .9rem;
+      background: #f8fafc;
+    }
+    .summary-wrap { position: relative; }
+    .summary-text {
+      white-space: pre-wrap;
+      font-size: .85rem;
+      line-height: 1.78;
+      color: #475569;
+      max-height: 9.5rem;
+      overflow: hidden;
+      transition: max-height .45s cubic-bezier(.22, .61, .36, 1);
+    }
+    .summary-wrap.clamped:not(.expanded)::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 3.5rem;
+      background: linear-gradient(to bottom, rgba(248, 250, 252, 0), #f8fafc 88%);
+      pointer-events: none;
+    }
+    .summary-wrap.expanded .summary-text { max-height: 500rem; }
+
+    .expand-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .25rem;
+      margin-top: .55rem;
+      font-size: .72rem;
+      font-weight: 600;
+      color: #6366f1;
+      transition: color .2s ease;
+    }
+    .expand-btn:hover { color: #4338ca; }
+
+    /* 入场交错动画（backwards 保证结束后可正常 hover） */
+    #feedList > * { animation: cardIn .45s cubic-bezier(.22, .61, .36, 1) backwards; }
+    #feedList > *:nth-child(1) { animation-delay: .02s; }
+    #feedList > *:nth-child(2) { animation-delay: .05s; }
+    #feedList > *:nth-child(3) { animation-delay: .08s; }
+    #feedList > *:nth-child(4) { animation-delay: .11s; }
+    #feedList > *:nth-child(5) { animation-delay: .14s; }
+    #feedList > *:nth-child(6) { animation-delay: .17s; }
+    #feedList > *:nth-child(n+7) { animation: none; }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    /* ---------- 提示条 ---------- */
+    .alert {
+      margin: 1rem 0 0;
+      padding: .8rem 1rem;
+      border-radius: .9rem;
+      font-size: .82rem;
+      font-weight: 500;
+      border: 1px solid transparent;
+      animation: alertIn .3s cubic-bezier(.22, .61, .36, 1);
+    }
+    .alert-ok { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .alert-err { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+
+    @keyframes alertIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    /* ---------- 日志 ---------- */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      padding: .35rem .68rem;
+      border-radius: .65rem;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      font-size: .7rem;
+      font-weight: 600;
+      color: #64748b;
+      transition: all .2s ease;
+    }
+    .chip:hover { transform: translateY(-1px); filter: brightness(.98); }
+    .chip.active { outline: 2px solid #818cf8; outline-offset: 1px; }
+    .chip-bili { background: #fdf2f8; border-color: #fbcfe8; color: #be185d; }
+    .chip-yt { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+    .chip-ai { background: #faf5ff; border-color: #e9d5ff; color: #7e22ce; }
+    .chip-feishu { background: #ecfeff; border-color: #a5f3fc; color: #0e7490; }
+    .chip-cron { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+
+    .terminal-shell {
+      scrollbar-width: thin;
+      scrollbar-color: #334155 transparent;
+      background:
+        radial-gradient(800px 300px at 80% -10%, rgba(79, 70, 229, .16), transparent 70%),
+        #070c17;
+    }
+
+        .terminal-shell ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border: 3px solid transparent;
+      background-clip: content-box;
+    }
+    .terminal-shell ::-webkit-scrollbar-thumb:hover { background: #475569; border: 3px solid transparent; background-clip: content-box; }
+
+    .log-row {
+      border-left: 2px solid transparent;
+      transition: background .15s ease, border-color .15s ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen md:flex">
+  <!-- 侧边导航 -->
+  <aside class="sidebar relative z-30 w-full shrink-0 overflow-hidden border-b border-white/5 text-slate-100 md:sticky md:top-0 md:h-screen md:w-[268px] md:border-b-0 md:border-r">
+    <div class="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-indigo-500/20 blur-3xl"></div>
+
+    <div class="relative flex items-center gap-3 px-5 py-4 md:px-6 md:py-6">
+      <div class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-xl shadow-lg shadow-indigo-950/50">🤖</div>
+      <div class="min-w-0">
+        <h1 class="truncate text-[15px] font-semibold tracking-tight text-white">视频总结助手</h1>
+        <p class="truncate text-[11px] text-slate-400">Video Summary Bot</p>
+      </div>
+    </div>
+
+    <nav class="relative flex gap-1.5 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:gap-1 md:overflow-visible md:px-4 md:pb-6">
+      <button type="button" onclick="switchTab('feed')" id="nav-feed" class="nav-item active">
+        <span class="nav-icon">📢</span>
+        <span>推送内容</span>
+      </button>
+      <button type="button" onclick="switchTab('summarize')" id="nav-summarize" class="nav-item">
+        <span class="nav-icon">⚡</span>
+        <span>快速总结</span>
+      </button>
+      <button type="button" onclick="switchTab('settings')" id="nav-settings" class="nav-item">
+        <span class="nav-icon">⚙️</span>
+        <span>设置</span>
+      </button>
+      <button type="button" onclick="switchTab('logs')" id="nav-logs" class="nav-item nav-item-logs">
+        <span class="flex items-center gap-2 md:gap-3">
+          <span class="nav-icon">📋</span>
+          <span>容器日志</span>
+        </span>
+        <span id="logLiveDot" class="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse" title="日志流实时连接中"></span>
+      </button>
+    </nav>
+
+    <div class="relative hidden border-t border-white/5 px-6 py-4 md:block">
+      <div class="flex items-center gap-2 text-[11px] text-slate-400">
+        <span class="relative flex h-2 w-2">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"></span>
+          <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
+        </span>
+        服务运行中 · 容器化微服务
+      </div>
+      <p class="mt-2 text-[10px] text-slate-600">自动巡检 · AI 总结 · 飞书推送</p>
+    </div>
+  </aside>
+
+  <!-- 主内容 -->
+  <main class="min-w-0 flex-1 md:h-screen md:overflow-y-auto">
+    <div class="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+      <!-- 顶部状态栏 -->
+      <header class="card relative overflow-hidden p-5 sm:p-6">
+        <div class="pointer-events-none absolute -right-10 -top-16 h-44 w-44 rounded-full bg-gradient-to-br from-indigo-100/80 to-violet-100/60 blur-2xl"></div>
+
+        <div class="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div class="min-w-0">
+            <p id="pageKicker" class="text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-500">Overview</p>
+            <h2 id="pageTitle" class="mt-1 truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">📢 推送内容</h2>
+            <p id="pageDesc" class="mt-1 text-xs text-slate-500 sm:text-[13px]">查看最近巡检推送至飞书的视频与 AI 核心总结</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" id="runBtn" onclick="runNow()" class="btn btn-run">
+              <span>⚡</span> 立即检查更新
+            </button>
+            <button type="button" id="saveBtn" onclick="saveConfig()" style="display: none;" class="btn btn-primary">
+              <span>💾</span> 保存配置
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div id="alertBox" class="hidden" role="status"></div>
+
+      <!-- 视图 1：推送内容 -->
+      <section id="view-feed" class="tab-content active mt-5 space-y-4">
+        <div class="flex items-center justify-between px-1">
+          <div class="flex items-baseline gap-2">
+            <span class="text-sm font-semibold text-slate-700">最新推送记录</span>
+            <span id="feedCount" class="text-[11px] font-medium text-slate-400"></span>
+          </div>
+          <button type="button" onclick="loadHistoryList()" class="chip">
+            <span>↻</span> 刷新列表
+          </button>
+        </div>
+        <div id="feedList" class="space-y-4"></div>
+      </section>
+
+      <!-- 视图 3：快速总结 -->
+      <section id="view-summarize" class="tab-content mt-5 space-y-4">
+        <div class="card p-5 sm:p-6">
+          <div class="section-head">
+            <div class="section-icon bg-gradient-to-br from-amber-400 to-orange-500">⚡</div>
+            <div class="min-w-0 flex-1">
+              <h3 class="section-title">链接直接总结</h3>
+              <p class="section-sub">粘贴任意 B站 / YouTube 视频链接，立即提取字幕并生成 AI 总结</p>
+            </div>
+          </div>
+          <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+            <input id="quickUrl" class="field flex-1" placeholder="粘贴视频链接或 BV 号，例如 BV1GJ411x7h7" autocomplete="off">
+            <button type="button" id="quickBtn" class="btn btn-primary" onclick="runQuickSummary()">
+              <span>✨</span> 开始总结
+            </button>
+          </div>
+          <p class="mt-2 text-[11px] leading-relaxed text-slate-400">
+            支持 BV 号、av 号、b23.tv 短链，以及 YouTube 的 watch / youtu.be / shorts 链接。手动总结过的视频会写入去重记录，定时巡检不会重复推送。
+          </p>
+          <p id="quickStatus" class="mt-3 hidden text-xs font-medium text-slate-500"></p>
+        </div>
+        <div id="quickResult" class="space-y-4"></div>
+      </section>
+
+      <!-- 视图 2：设置 -->
+      <section id="view-settings" class="tab-content mt-5 space-y-5">
+        <!-- AI 与通知 -->
+        <div class="card p-5 sm:p-6">
+          <div class="section-head">
+            <div class="section-icon bg-gradient-to-br from-indigo-500 to-violet-600">🔑</div>
+            <div class="min-w-0 flex-1">
+              <h3 class="section-title">AI 与通知配置</h3>
+              <p class="section-sub">大模型接口、巡检频率与飞书推送</p>
+            </div>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="label" for="aiBaseUrl">AI API Base URL</label>
+              <input type="text" id="aiBaseUrl" class="field" placeholder="https://api.openai.com/v1" autocomplete="off">
+            </div>
+            <div>
+              <label class="label" for="aiApiKey">AI API Key</label>
+              <input type="password" id="aiApiKey" class="field" placeholder="sk-...（留空则保留原配置）" autocomplete="new-password">
+            </div>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="label" for="aiModel">AI 模型名称</label>
+              <input type="text" id="aiModel" class="field" placeholder="gpt-4o-mini" autocomplete="off">
+            </div>
+            <div>
+              <label class="label flex items-center justify-between" for="scheduleType">
+                <span>⏰ 巡检执行时间 / 频率</span>
+                <span id="cronHumanPreview" class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-600">每 30 分钟</span>
+              </label>
+              <select id="scheduleType" onchange="onScheduleTypeChange()" class="field">
+                <option value="15m">每 15 分钟</option>
+                <option value="30m">每 30 分钟（推荐）</option>
+                <option value="1h">每 1 小时</option>
+                <option value="2h">每 2 小时</option>
+                <option value="6h">每 6 小时</option>
+                <option value="daily">每天固定时间巡检</option>
+                <option value="custom_minutes">自定义间隔（分钟）</option>
+                <option value="custom_cron">高级：自定义 Cron 表达式</option>
+              </select>
+
+              <div id="dailyTimeBox" class="mt-2 hidden flex items-center gap-2">
+                <span class="whitespace-nowrap text-xs text-slate-500">每天执行时刻：</span>
+                <input type="time" id="dailyTimeInput" value="09:00" onchange="updateScheduleCron()" class="field field-inline flex-1 !py-1.5 text-xs">
+              </div>
+
+              <div id="customMinutesBox" class="mt-2 hidden flex items-center gap-2">
+                <span class="whitespace-nowrap text-xs text-slate-500">每隔：</span>
+                <input type="number" id="customMinutesInput" min="1" max="59" value="45" onchange="updateScheduleCron()" oninput="updateScheduleCron()" class="field field-inline w-24 !py-1.5 text-xs">
+                <span class="text-xs text-slate-500">分钟执行一次（1-59；更长周期请用小时选项）</span>
+              </div>
+
+              <div id="customCronBox" class="mt-2 hidden">
+                <input type="text" id="cronExpr" onchange="onRawCronChange()" oninput="onRawCronChange()" class="field font-mono text-xs" placeholder="*/15 * * * *" autocomplete="off">
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <label class="label" for="aiPrompt">AI 总结提示词 (Prompt)</label>
+            <textarea id="aiPrompt" rows="4" class="field resize-y text-[12.5px] leading-relaxed" placeholder="你是一个专业的视频内容总结助手，请用清晰的中文结构化总结以下内容..."></textarea>
+          </div>
+
+          <div class="mt-4">
+            <label class="label" for="feishuWebhook">飞书 Webhook URL</label>
+            <input type="text" id="feishuWebhook" class="field" placeholder="https://open.feishu.cn/...">
+          </div>
+
+          <div class="mt-5 flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
+            <div>
+              <p class="text-sm font-medium text-slate-700">启用飞书自动推送</p>
+              <p class="mt-0.5 text-[11px] text-slate-400">关闭后巡检仍会生成 AI 总结并写入历史记录，但不会自动发送到飞书群</p>
+            </div>
+            <label class="shrink-0 cursor-pointer" aria-label="启用飞书自动推送">
+              <input type="checkbox" id="feishuEnabled" class="peer sr-only" aria-label="启用飞书自动推送">
+              <span class="switch"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Bilibili -->
+        <div class="card p-5 sm:p-6">
+          <div class="section-head">
+            <div class="section-icon bg-gradient-to-br from-pink-500 to-rose-500">📺</div>
+            <div class="min-w-0 flex-1">
+              <h3 class="section-title">Bilibili UP主配置</h3>
+              <p class="section-sub">自动巡检指定 UP 主的最新投稿</p>
+            </div>
+            <label class="flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium text-slate-500" aria-label="启用 Bilibili 自动抓取">
+              <span class="hidden sm:inline">自动抓取</span>
+              <input type="checkbox" id="bilibiliEnabled" class="peer sr-only" aria-label="启用 Bilibili 自动抓取">
+              <span class="switch"></span>
+            </label>
+          </div>
+
+          <div class="mt-5 space-y-4">
+            <div>
+              <label class="label" for="bilibiliCookie">B站 Cookie <span class="font-normal normal-case text-slate-400">（可选，防风控填入 SESSDATA）</span></label>
+              <input type="password" id="bilibiliCookie" class="field" placeholder="buvid3=...; SESSDATA=..." autocomplete="off">
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="label !mb-0">UP主清单</span>
+                <button type="button" onclick="addBilibili()" class="link-btn">+ 手动添加</button>
+              </div>
+
+              <div class="mt-2 flex gap-2">
+                <div class="min-w-0 flex-1">
+                  <input type="text" id="bilibiliAutoInput" onkeydown="if(event.key==='Enter'){event.preventDefault();autoAddBilibili();}" class="field text-xs" placeholder="💡 粘贴 UP主主页链接、视频链接或数字 UID，一键识别并添加">
+                </div>
+                <button type="button" id="bilibiliAutoBtn" onclick="autoAddBilibili()" class="btn btn-primary btn-sm shrink-0">
+                  <span>🔍</span> 智能识别
+                </button>
+              </div>
+
+              <div id="bilibiliList" class="mt-3 max-h-60 space-y-2 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- YouTube -->
+        <div class="card p-5 sm:p-6">
+          <div class="section-head">
+            <div class="section-icon bg-gradient-to-br from-red-500 to-rose-600">▶️</div>
+            <div class="min-w-0 flex-1">
+              <h3 class="section-title">YouTube 频道配置</h3>
+              <p class="section-sub">关闭后，定时巡检与「立即检查更新」都会跳过 YouTube 频道（B站不受影响）</p>
+            </div>
+            <label class="flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium text-slate-500" aria-label="启用 YouTube 自动抓取">
+              <span class="hidden sm:inline">自动抓取</span>
+              <input type="checkbox" id="youtubeEnabled" class="peer sr-only" aria-label="启用 YouTube 自动抓取">
+              <span class="switch"></span>
+            </label>
+          </div>
+
+          <div class="mt-5 space-y-4">
+            <div>
+              <label class="label" for="youtubeCookie">YouTube Cookie / 凭证 <span class="font-normal normal-case text-slate-400">（推荐填入以解除机器人风控下载原声音频）</span></label>
+              <input type="password" id="youtubeCookie" class="field" placeholder="SAPISID=...; HSID=...; SID=...（浏览器中复制的 Cookie）" autocomplete="off">
+              <p class="mt-1.5 text-[11px] leading-relaxed text-slate-400">
+                💡 YouTube 对无凭证音频下载有严格风控（Sign in to confirm you're not a bot）。填入登录凭证后，视频未开放官方 CC 字幕时也能顺利抓取音频切片并交给 AI 转写。
+              </p>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="label !mb-0">YouTube 频道清单</span>
+                <button type="button" onclick="addYoutube()" class="link-btn">+ 手动添加</button>
+              </div>
+
+              <div class="mt-2 flex gap-2">
+                <div class="min-w-0 flex-1">
+                  <input type="text" id="youtubeAutoInput" onkeydown="if(event.key==='Enter'){event.preventDefault();autoAddYoutube();}" class="field text-xs" placeholder="💡 粘贴频道主页链接、视频链接或 @句柄（如 @geekerwan1024）">
+                </div>
+                <button type="button" id="youtubeAutoBtn" onclick="autoAddYoutube()" class="btn btn-primary btn-sm shrink-0">
+                  <span>🔍</span> 智能识别
+                </button>
+              </div>
+
+              <div id="youtubeList" class="mt-3 max-h-60 space-y-2 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 视图 3：容器日志 -->
+      <section id="view-logs" class="tab-content mt-5 space-y-4">
+        <div class="card p-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative w-full sm:w-64">
+              <input type="text" id="logFilterInput" oninput="renderLogs()" placeholder="搜索日志关键字..." class="field pl-9 text-xs" autocomplete="off">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">🔍</span>
+            </div>
+
+            <select id="logLevelFilter" onchange="renderLogs()" class="field field-inline text-xs font-medium">
+              <option value="all">全部级别</option>
+              <option value="success">🟢 SUCCESS 成功</option>
+              <option value="info">🔵 INFO 信息</option>
+              <option value="warn">🟡 WARN 警告</option>
+              <option value="error">🔴 ERROR 错误</option>
+            </select>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-keyword="" onclick="setLogQuickFilter('')" class="chip active">全部</button>
+              <button type="button" data-keyword="Bilibili" onclick="setLogQuickFilter('Bilibili')" class="chip chip-bili">B站</button>
+              <button type="button" data-keyword="YouTube" onclick="setLogQuickFilter('YouTube')" class="chip chip-yt">YouTube</button>
+              <button type="button" data-keyword="AI" onclick="setLogQuickFilter('AI')" class="chip chip-ai">AI总结</button>
+              <button type="button" data-keyword="飞书" onclick="setLogQuickFilter('飞书')" class="chip chip-feishu">飞书推送</button>
+              <button type="button" data-keyword="巡检" onclick="setLogQuickFilter('巡检')" class="chip chip-cron">巡检周期</button>
+              <button type="button" onclick="resetLogFilters()" title="重置搜索和筛选条件" class="chip">
+                <span>↺</span> 重置
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <div class="flex items-center gap-3 text-[11px] text-slate-500">
+              <label class="flex cursor-pointer select-none items-center gap-1.5 font-medium" title="新日志到达时自动滚动到底部。向上滚动查看历史时会自动保持位置">
+                <input type="checkbox" id="logAutoScroll" checked onchange="onAutoScrollToggle()" class="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                自动滚屏
+              </label>
+              <span id="logCounter" class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-slate-600">共 0 条</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="copyCurrentLogs()" class="btn btn-ghost btn-sm" title="复制当前可见日志到剪贴板">
+                <span>📋</span> 复制
+              </button>
+              <button type="button" onclick="fetchHistoryLogs()" class="btn btn-ghost btn-sm" title="重新从服务端加载最近日志">
+                <span>🔄</span> 刷新
+              </button>
+              <button type="button" onclick="clearLogs()" class="btn btn-danger btn-sm" title="清空服务端及本地日志缓冲区">
+                <span>🗑️</span> 清空
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="terminal-shell relative flex flex-col overflow-hidden rounded-2xl border border-slate-800/80 shadow-2xl shadow-slate-900/20" style="height: calc(100vh - 300px); min-height: 440px;">
+          <div class="flex items-center justify-between border-b border-white/5 bg-white/[0.02] px-4 py-3">
+            <div class="flex items-center gap-2">
+              <span class="inline-block h-3 w-3 rounded-full bg-red-500/80"></span>
+              <span class="inline-block h-3 w-3 rounded-full bg-amber-500/80"></span>
+              <span class="inline-block h-3 w-3 rounded-full bg-emerald-500/80"></span>
+              <span class="ml-2 hidden font-mono text-[11px] font-medium text-slate-300 sm:inline">container://video-summary-bot (stdout / stderr)</span>
+            </div>
+            <div class="flex items-center gap-3 text-[11px]">
+              <span id="logConnectionStatus" class="flex items-center gap-1.5 font-medium text-emerald-400">
+                <span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
+                实时流连接正常
+              </span>
+            </div>
+          </div>
+
+          <div id="logTerminal" onscroll="handleLogTerminalScroll()" class="flex-1 select-text space-y-1 overflow-y-auto px-3 py-3 font-mono text-[12px] leading-relaxed">
+            <div class="log-empty p-2 text-center italic text-slate-500">正在建立实时日志流连接...</div>
+          </div>
+
+          <button id="newLogsPromptBtn" type="button" onclick="scrollLogsToBottom(true)" class="absolute bottom-5 right-6 z-10 hidden animate-bounce flex items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-lg shadow-indigo-950/40 transition hover:bg-indigo-500">
+            <span>👇</span> <span>有新日志到来，点击回到底部</span>
+          </button>
+        </div>
+      </section>
+
+      <p class="mt-8 pb-2 text-center text-[10px] text-slate-400">Video Summary Bot · 自动巡检 / AI 总结 / 飞书推送</p>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

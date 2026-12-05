@@ -1,0 +1,27 @@
+{
+  "ai": {
+    "baseUrl": "https://api.example.com/v1",
+    "apiKey": "YOUR_AI_API_KEY",
+    "model": "your-model-name",
+    "prompt": ""
+  },
+  "feishu": {
+    "enabled": true,
+    "webhookUrl": "https://open.feishu.cn/open-apis/bot/v2/hook/YOUR-HOOK-ID"
+  },
+  "bilibili": {
+    "enabled": true,
+    "cookie": "",
+    "upList": [
+      { "name": "示例UP主", "uid": "12345678" }
+    ]
+  },
+  "youtube": {
+    "enabled": true,
+    "cookie": "",
+    "channels": [
+      { "name": "示例频道", "channelId": "@examplehandle" }
+    ]
+  },
+  "cron": "*/30 * * * *"
+}
